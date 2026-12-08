@@ -201,6 +201,9 @@ SPL2_CASE_SCHEMA = object_schema({
     "operation": {"enum": [
         "field", "parse_link", "pair", "migration", "move", "proof", "check_proof",
         "identity", "mark", "home_state", "move_retry",
+        "move_identity", "move_eligibility", "approval", "lifecycle", "restore_floor",
+        "relay_access", "pair_body", "migration_echo", "moved_check",
+        "backup_projection", "window_retry", "legacy_enforce", "transport_leaf",
     ]},
     "inputs": {"type": "object"},
     "expected": {"type": "object"},

@@ -4,10 +4,13 @@ Offline vectors supply the TLS exporter outputs. Live peers must obtain them
 from fresh handshakes and use the computed exporter context, never these bytes.
 """
 
+import base64
 import hashlib
 import hmac
 import ipaddress
 import json
+import re
+import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -21,6 +24,7 @@ LABEL = {
     "pair_device": "solstone/spl/pair/device/v2",
     "pair_home": "solstone/spl/pair/home/v2",
     "identity": "solstone/spl/pair/ident/v2",
+    "move_ident": "solstone/spl/move/ident/v2",
     "commit": "solstone/spl/commit/v2",
     "kdev": "solstone/spl/kdev/v2",
     "kmig": "solstone/spl/kmig/v2",
@@ -43,6 +47,7 @@ FRAME = {
     "commit": 19,
     "migrate": 33,
     "migrated": 34,
+    "move_ident": 51,
     "move": 49,
     "moved": 50,
 }
@@ -85,6 +90,38 @@ def generation(prk, jid, handle, cid):
     return keys
 
 
+def canonical_origin(origin):
+    parsed = urlsplit(origin)
+    host = parsed.hostname
+    if not host or not origin.isascii() or "%" in origin:
+        return False
+    if ":" in host:
+        host = "[" + ipaddress.IPv6Address(host).compressed + "]"
+    elif re.fullmatch(r"[0-9.]+", host):
+        host = str(ipaddress.IPv4Address(host))
+    elif len(host) > 253 or any(
+        not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part)
+        for part in host.split(".")
+    ):
+        return False
+    port = parsed.port
+    return port != 0 and origin == "https://" + host + (f":{port}" if port not in (None, 443) else "")
+
+
+def synthetic_access(origin, jid, expires, **overrides):
+    instance = str(uuid.UUID(bytes=jid))
+    claims = dict(iss=urlsplit(origin.decode()).hostname, sub="instance:" + instance,
+                  aud="spl-relay", scope="session.dial", ver=2, instance_id=instance,
+                  iat=1700000000, exp=expires, jti="018bcfe5-6800-7000-8000-000000000001")
+    claims.update(overrides)
+    def part(obj):
+        return base64.urlsafe_b64encode(json.dumps(obj, separators=(",", ":")).encode()).rstrip(b"=")
+    header = dict(typ="JWT", alg="EdDSA", kid="018bcfe5-6800-7000-8000-000000000002")
+    # Only the relay authenticates this routing token. The bytes here are synthetic.
+    token = b".".join([part(header), part(claims), base64.urlsafe_b64encode(bytes(64)).rstrip(b"=")])
+    return b"\x02" + field(origin, token) + expires.to_bytes(8, "big")
+
+
 def parse_link(blob):
     if blob[:1] == b"\x07" and len(blob) >= 5:
         count = blob[2]
@@ -110,19 +147,8 @@ def parse_link(blob):
         }
     if blob[:1] == b"\x08" and len(blob) >= 50 and len(blob) == 50 + blob[49]:
         origin = blob[50:].decode() if blob[49] else "https://link.solstone.app"
-        url = urlsplit(origin)
-        if (
-            url.scheme != "https"
-            or not url.hostname
-            or url.username is not None
-            or url.password is not None
-            or url.path not in ("", "/")
-            or "?" in origin
-            or "#" in origin
-            or any(ord(c) <= 32 for c in origin)
-        ):
-            raise ValueError("invalid origin")
-        _ = url.port  # Reject malformed or out-of-range ports.
+        if not canonical_origin(origin):
+            raise ValueError("noncanonical origin")
         return {
             "route": "relay",
             "origin": origin,
@@ -200,6 +226,15 @@ def build(root: Path):
         ("trailing", direct + b"\0"),
         ("truncated", direct[:-1]),
         ("bad-origin", relay + b"\x01\xff"),
+        ("zero-port", direct[:3] + bytes(2) + direct[5:]),
+        ("refused-address", direct[:9] + bytes([224]) + direct[10:]),
+        *((name, relay + bytes([len(test)]) + test) for name, test in (
+            ("upper-host", b"https://Relay.example"), ("trailing-slash", origin + b"/"),
+            ("default-port", origin + b":443"), ("zero-padded-port", origin + b":0444"),
+            ("dot-host", origin + b"."), ("unicode-host", "https://é.example".encode()),
+            ("alabel", b"https://xn--9ca.example:8443"), ("ipv6", b"https://[2001:db8::1]"),
+            ("scoped-ipv6", b"https://[fe80::1%25en0]"),
+        )),
     ):
         try:
             result = parse_link(wire)
@@ -216,11 +251,8 @@ def build(root: Path):
     # The body actually signed and the CSR actually hashed travel in the fixture.
     pair = mac(label("pair_salt"), psec)
     kc, kh = (expand(pair, field(label(k))) for k in ("pair_device_key", "pair_home_key"))
-    bundle = (
-        b"\x02"
-        + field(origin, b"synthetic.dial.capability")
-        + (2051222400).to_bytes(8, "big")
-    )
+    expiry = 2051222400
+    bundle = synthetic_access(origin, jid, expiry)
     for ver, name, access in ((7, "direct", b""), (8, "relay", bundle)):
         tagc = mac(kc, field(label("pair_device"), bytes([ver]), cb))
         body = handle + field(f["ca"], f["signature"], access)
@@ -398,6 +430,11 @@ def build(root: Path):
         ("provisional-expired", "provisional", 900, 0, True, "unknown"),
         ("provisional-bad-tag", "provisional", 1, 0, False, "unknown"),
         ("provisional-refuses-move", "provisional", 1, 1, True, "unknown"),
+        ("pending-move-before-expiry", "pending_move", 899, 0, True, "promote"),
+        ("pending-move-expired", "pending_move", 900, 0, True, "unknown"),
+        ("pending-move-no-move", "pending_move", 0, 1, True, "unknown"),
+        ("pending-migration-no-move", "pending_migration", 0, 1, True, "unknown"),
+        ("pending-migration-promote", "pending_migration", 1, 0, True, "promote"),
         ("active-after-lost-ok", "active", 901, 0, True, "admit"),
         ("restored-can-move", "active", 0, 1, True, "move-only"),
         ("predecessor-revoked", "revoked", 0, 0, True, "revoke"),
@@ -448,6 +485,127 @@ def build(root: Path):
             {"result": "replay" if identical else "reject", "response": cached.hex() if identical else ""},
             not identical,
         )
+    ident = frame("move_ident", field(f["move_signature"]))
+    for name, wire, binding, key_id, spki, allow in (
+        ("verified", ident, f["move_cb"], handle, f["spki"], True),
+        ("absent", b"", f["move_cb"], handle, f["spki"], False),
+        ("wrong-session", ident, cb, handle, f["spki"], False),
+        ("wrong-handle", ident, f["move_cb"], f["new_handle"], f["spki"], False),
+        ("wrong-key", ident, f["move_cb"], handle, f["other_spki"], False),
+        ("bad-signature", ident[:-1] + bytes([ident[-1] ^ 1]), f["move_cb"], handle, f["spki"], False),
+        ("truncated", ident[:-1], f["move_cb"], handle, f["spki"], False),
+        ("trailing", ident + b"\0", f["move_cb"], handle, f["spki"], False),
+    ):
+        case("move-ident." + name, "move_identity",
+             hexmap(dict(wire=wire, cb=binding, handle=key_id, spki=spki)), {"send_move": allow}, not allow)
+
+    for state, available in (("present", True), ("error", True), ("absent", True), ("absent", False)):
+        allow = state == "absent" and available
+        case("device." + state + ("-with-move" if available else "-no-move"), "move_eligibility",
+             dict(kdev=state, kmig=available), dict(open_move=allow), not allow)
+    for name, peer, remote in (("match", True, jid), ("mismatch", True, bytes(16)), ("unverified", False, jid)):
+        allow = peer and remote == jid
+        case("ipc." + name, "approval", dict(verified_peer=peer, ipc_jid=remote.hex(), local_jid=jid.hex()),
+             dict(approved=allow), not allow)
+
+    def transition(name, start, events, pending, predecessor, cache, legacy, old_auth, lineage, negative):
+        case("transition." + name, "lifecycle", dict(start=start, events=events.split()),
+             dict(pending=pending, predecessor=predecessor, cache=cache, legacy=legacy,
+                  old_auth=old_auth, lineage=lineage), negative)
+    transition("move-supersede", "move", "issue-a issue-b", "b", True, True, False, "unknown", False, True)
+    transition("move-expire", "move", "issue-a expire", "", True, False, False, "unknown", False, True)
+    transition("move-promote", "move", "issue-a promote", "", False, False, False, "ok", True, False)
+    transition("migration-retry", "migration", "issue-a issue-b", "b", False, False, True, "unknown", False, True)
+    transition("migration-enforce", "migration", "issue-a promote", "", False, False, False, "ok", False, False)
+    transition("pair-issued-floor", "pair", "issue-a", "a", False, False, False, "unknown", False, True)
+    for source in ("pair", "migration", "move"):
+        transition("revoke-unproven-" + source, source, "issue-a revoke", "", False, False, False, "revoked", True, True)
+    transition("keyless", "move", "issue-a revoke age91", "", False, False, False, "unknown", True, True)
+    for name, match, reason, legacy, floor, admit in (
+        ("exact-after-ttl", "exact", "revoked", False, True, False),
+        ("replaced-exact", "exact", "replaced", False, True, False),
+        ("revoked-parent", "ancestor", "revoked", False, True, False),
+        ("valid-successor", "ancestor", "replaced", False, True, True),
+        ("cid-only", "cid", "revoked", True, True, False),
+        ("cid-floor", "cid", "active", True, True, False),
+        ("unrelated-cid", "none", "revoked", True, False, True),
+    ):
+        case("restore." + name, "restore_floor", dict(match=match, reason=reason, days=91,
+             legacy_only=legacy, enforced=floor), dict(admit=admit), not admit)
+
+    for name, candidate, now, usable in (
+        ("valid", bundle, expiry-1, True),
+        ("wrong-instance", synthetic_access(origin, bytes(16), expiry), expiry-1, False),
+        ("bad-subject", synthetic_access(origin, jid, expiry, sub="instance:other"), expiry-1, False),
+        ("expired", bundle, expiry, False),
+        ("mismatched-exp", synthetic_access(origin, jid, expiry, exp=expiry+1), expiry-1, False),
+        ("wrong-origin", synthetic_access(b"https://other.example", jid, expiry), expiry-1, False),
+        ("wrong-scope", synthetic_access(origin, jid, expiry, scope="session.listen"), expiry-1, False),
+    ):
+        case("relay-access." + name, "relay_access", dict(bundle=candidate.hex(), origin=origin.decode(),
+             jid=jid.hex(), now=now), dict(usable=usable), not usable)
+
+    for name, inner, valid in (
+        ("valid", body, True), ("trailing", body + b"\0", False),
+        ("short-field", body[:-1], False), ("empty-cert", handle + field(b"", f["signature"], bundle), False),
+        ("empty-signature", handle + field(f["ca"], b"", bundle), False),
+    ):
+        body_tag = mac(kh, field(label("pair_home"), cb, tagc, digest(inner)))
+        case("pair-body." + name, "pair_body", hexmap(dict(body=inner, tag_h=body_tag, tag_c=tagc, kh=kh, cb=cb)),
+             dict(valid=valid), not valid)
+    for name, j, c, n, valid in (("valid", jid, cid, f["nd"], True),
+                                  ("bad-jid", bytes(16), cid, f["nd"], False),
+                                  ("bad-cid", jid, bytes(32), f["nd"], False),
+                                  ("bad-nonce", jid, cid, f["nh"], False)):
+        response = frame("migrated", j, handle, c, f["nh"], n)
+        case("migrated." + name, "migration_echo", hexmap(dict(response=response, jid=jid, cid=cid, nd=f["nd"])),
+             dict(valid=valid), not valid)
+    for name, op, csr, ca, valid in (("valid", f["op"], f["new_csr"], f["ca"], True),
+                                      ("wrong-op", handle, f["new_csr"], f["ca"], False),
+                                      ("wrong-key", f["op"], f["csr"], f["ca"], False),
+                                      ("wrong-issuer", f["op"], f["new_csr"], f["leaf"], False)):
+        case("moved." + name, "moved_check", hexmap(dict(response=cached, operation_id=op, csr=csr, ca=ca)),
+             dict(valid=valid), not valid)
+    move_record = sorted(("mig", "handle", "jid", "ca", "dial", "dev", "op", "nd", "private_key", "csr", "moved"))
+    for verified in (False, True):
+        case("backup.verified" if verified else "backup.pending", "backup_projection",
+             dict(stored=move_record, successor_verified=verified),
+             dict(backup=[] if verified else sorted(("mig", "handle", "jid", "ca", "dial")),
+                  local=[] if verified else move_record), True)
+
+    for name, committed, closed, consumed, age, register, hello in (
+        ("consumed-before-deadline", False, True, True, 299, True, True),
+        ("direct-retry", False, True, False, 299, False, True),
+        ("same-deadline", False, True, True, 300, False, False),
+        ("claimed", False, False, True, 1, False, False),
+        ("committed", True, True, True, 1, False, False),
+    ):
+        case("window." + name, "window_retry", dict(committed=committed, closed=closed, broker_consumed=consumed,
+             age_seconds=age), dict(reregister=register, next_hello=hello), not hello)
+
+    for source, event, keep in (("migration", "issue", True), ("migration", "promote", False),
+                                ("pair", "issue", False), ("move", "issue", False)):
+        before = ["other", "target"]
+        rows = before if keep else ["other"]
+        case("legacy-floor." + source + "-" + event, "legacy_enforce",
+             dict(event=event, source=source, target="target", legacy_cids=before, carriers=before, issuances=before),
+             dict(legacy_cids=rows, carriers=rows, issuances=rows), not keep)
+
+    cert = f["transport_cert"]
+    for name, chain, accept in (("expired", [cert], True), ("wrong-curve", [f["ca"]], False),
+                                ("bad-signature", [cert[:-1] + bytes([cert[-1] ^ 1])], False),
+                                ("extra-cert", [cert, f["ca"]], False)):
+        case("transport." + name, "transport_leaf", dict(chain=[v.hex() for v in chain], now=1800000000),
+             dict(accept=accept), not accept)
+    # Exercise the authenticated response itself after each kind of staged issuance.
+    for origin_state in ("provisional", "pending_migration", "pending_move"):
+        for kind in (0, 1):
+            channel = f["move_cb" if kind else "auth_cb"]
+            request, response = proof(keys, channel, handle, kind, 1)
+            case("staged-revoked." + origin_state + ("-move" if kind else "-traffic"), "home_state",
+                 dict(row="revoked", source_row=origin_state, age=1, cb=channel.hex(), handle=handle.hex(),
+                      keys=hexmap({k: keys[k] for k in ("d2h", "md2h", "rt", "rm")}), auth=request.hex()),
+                 dict(action="revoke", verdict=response.hex()), True)
     return {
         "status": "draft",
         "labels": LABEL,
