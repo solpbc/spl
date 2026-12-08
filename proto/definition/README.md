@@ -5,14 +5,17 @@ domains, direct-address admission values, and the journal identity derivation. I
 identity conventions of an existing sol pbc contract-bundle format while
 keeping HTTP API projection fields out of a wire-protocol definition.
 
-`definition.toml` and `vectors.json` are the authored sources. The TOML
+`definition.toml` and `vectors.json` supply the existing definitions and vectors.
+For the SPL/2 draft, `spl2.py` builds `bundle/spl2.json` from synthetic inputs
+and the signed public objects in `spl2-fixture.json`. The draft corpus has
+its own `spl2.schema.json` and appears in the same digest manifest. The TOML
 comments preserve why a definition value or citation is represented a
 particular way. The bundle contains canonical `definition.json` and
 `vectors.json` payloads plus one JSON Schema 2020-12 document for each.
 `bundle/manifest.json` contains the single format-level identity and SemVer,
 payload digests, and generator-input digests.
 
-The current bundle version is `9.0.1`. The stable identities are:
+The current bundle version is `10.1.0`. The stable identities are:
 
 - generator: `spl.proto.definition.generate.v1`
 - bundle schema: `spl.pair-link-definition-bundle.schema.v1`
@@ -80,11 +83,10 @@ markers may contain embedded newlines.
 
 ## Source and vocabulary policy
 
-The digest-pinned input set is exactly `definition.toml`, `vectors.json`,
-`generate.py`, `proto/identity.md`, `proto/pairing.md`, and
-`proto/pair-window.md`. Only those three protocol documents ground this
-definition and its conformance corpus; digesting unrelated protocol documents
-would make their unrelated edits fail this gate.
+The `generator_inputs` array in `bundle/manifest.json` lists every input
+and its SHA-256 digest. The legacy pair-link vectors cite `proto/identity.md`,
+`proto/pairing.md`, and `proto/pair-window.md`. The SPL/2 corpus uses
+`proto/spl2.md`.
 
 Each vocabulary retains an internal JSON `source_pointer`, following the
 contract-bundle convention, and also carries a real `{document, marker}`
@@ -138,7 +140,7 @@ generator holds the assertion of which vector ids and kinds are
 expected; `vectors.json` holds their data. Those are different responsibilities,
 and this README intentionally copies neither id list.
 
-A consumer vendors the complete five-file `bundle/` directory, verifies the
+A consumer vendors the complete `bundle/` directory listed by the manifest, verifies the
 manifest and payload schemas, and executes the applicable vectors against its
 own implementation. The gate proves that this corpus is internally consistent
 and current with its cited documents. It proves no implementation conforms,
@@ -148,7 +150,7 @@ code to establish that connection.
 
 ## Scope
 
-This bundle does not define framing, session lifecycle, or token claims. It
-defines the journal identity derivation, but not the journal mark built on top
-of it. It carries no release tag, consumer adoption state, or rollout state. Silence
+For SPL/2 the draft corpus covers pre-mux frame encodings, the pairing and
+migration transcripts, move, revocation and the local mark check. The stream
+mux and relay token claims retain their existing contracts. It carries no release tag, consumer adoption state, or rollout state. Silence
 here grants no permission to change those areas.

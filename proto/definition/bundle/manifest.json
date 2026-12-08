@@ -1,6 +1,6 @@
 {
   "bundle_schema_identity": "spl.pair-link-definition-bundle.schema.v1",
-  "bundle_semver": "9.0.1",
+  "bundle_semver": "10.1.0",
   "files": [
     {
       "path": "definition.json",
@@ -9,6 +9,14 @@
     {
       "path": "definition.schema.json",
       "sha256": "2050eb864994751ba19f0ab6f5a2ab5ffbf2ce4483c0ed531a667a1e9a574f55"
+    },
+    {
+      "path": "spl2.json",
+      "sha256": "2a8d038b48b11e00c7e82a4dcca96c7c6add6ad0ba3325a476dd04ef20b4a261"
+    },
+    {
+      "path": "spl2.schema.json",
+      "sha256": "f703a17dc10e7c617ea95199a51bd986af6f32ac43cec451f602e1e53eb60636"
     },
     {
       "path": "vectors.json",
@@ -25,7 +33,7 @@
       "id": "definition.authored_source",
       "path": "proto/definition/definition.toml",
       "role": "authored_source",
-      "sha256": "89785f8c996677cb2b9e12744ea43305c98844e54b667992b9b69c8580464bd4"
+      "sha256": "3fcf8eb76ac5fa537bd65b61356f22d43b7283db180f16c01889edb683bdd577"
     },
     {
       "id": "definition.conformance_corpus",
@@ -37,7 +45,19 @@
       "id": "definition.generator",
       "path": "proto/definition/generate.py",
       "role": "generator",
-      "sha256": "6110c720fb90946b415a2b81f29d5c6f4064b38d9e311c6a94b42d447fd21087"
+      "sha256": "9fc0eade94a8f9752de99a2dfdaf0885e5e230986bb1d24d624b135a28596d4d"
+    },
+    {
+      "id": "definition.spl2_fixture",
+      "path": "proto/definition/spl2-fixture.json",
+      "role": "conformance_corpus",
+      "sha256": "0b132383e2392664eae12fb760e5c37470176e78a8ee0a57681322a488b38f14"
+    },
+    {
+      "id": "definition.spl2_reference",
+      "path": "proto/definition/spl2.py",
+      "role": "generator",
+      "sha256": "d78e2dfcd6b6d0302213c6c69239bf09f5a1ccf5640a7c2876f302397439d82c"
     },
     {
       "id": "source.identity",
@@ -56,6 +76,12 @@
       "path": "proto/pairing.md",
       "role": "normative_source_document",
       "sha256": "4544a33a66df6b776e689a312b8b88c677f1fee85fc74eb841ff9e700e73c240"
+    },
+    {
+      "id": "source.spl2",
+      "path": "proto/spl2.md",
+      "role": "normative_source_document",
+      "sha256": "9162a7c13f92d8ac56eac483e96b6a21abbeae32b2b9b9ebc0666d395ef93a12"
     }
   ],
   "schema_dialect_uri": "https://json-schema.org/draft/2020-12/schema"

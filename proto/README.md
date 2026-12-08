@@ -40,3 +40,5 @@ The protocol documents own the **wire**. They do not own:
 - [`../AGENTS.md`](../AGENTS.md) — the developer guide. Read before changing anything in this directory.
 - [`../docs/architecture.md`](../docs/architecture.md) — trust boundaries.
 - [`../docs/signing-keys.md`](../docs/signing-keys.md) — signing-key lifecycle (operational, not wire-format).
+
+[SPL/2 draft](spl2.md) specifies mutual proof, pairing and credential transitions. Its synthetic corpus is in the definition bundle.

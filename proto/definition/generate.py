@@ -15,9 +15,14 @@ import re
 import subprocess
 import sys
 import tomllib
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+# Keep generator runs from writing local cache files into the definition tree.
+sys.dont_write_bytecode = True
+import spl2
 
 
 GENERATOR_IDENTITY = "spl.proto.definition.generate.v1"
@@ -33,12 +38,17 @@ BUNDLE_REL = Path("proto/definition/bundle")
 SOURCE_REL = Path("proto/definition/definition.toml")
 VECTORS_SOURCE_REL = Path("proto/definition/vectors.json")
 GENERATOR_REL = Path("proto/definition/generate.py")
-PAYLOAD_RELS = (DEFINITION_REL, SCHEMA_REL, VECTORS_REL, VECTORS_SCHEMA_REL)
+SPL2_REL = BUNDLE_REL / "spl2.json"
+SPL2_SCHEMA_REL = BUNDLE_REL / "spl2.schema.json"
+PAYLOAD_RELS = (DEFINITION_REL, SCHEMA_REL, VECTORS_REL, VECTORS_SCHEMA_REL, SPL2_REL, SPL2_SCHEMA_REL)
 
 GENERATOR_INPUTS: tuple[tuple[str, Path, str], ...] = (
     ("definition.authored_source", SOURCE_REL, "authored_source"),
     ("definition.conformance_corpus", VECTORS_SOURCE_REL, "conformance_corpus"),
     ("definition.generator", GENERATOR_REL, "generator"),
+    ("definition.spl2_reference", Path("proto/definition/spl2.py"), "generator"),
+    ("definition.spl2_fixture", Path("proto/definition/spl2-fixture.json"), "conformance_corpus"),
+    ("source.spl2", Path("proto/spl2.md"), "normative_source_document"),
     ("source.identity", Path("proto/identity.md"), "normative_source_document"),
     ("source.pair_window", Path("proto/pair-window.md"), "normative_source_document"),
     ("source.pairing", Path("proto/pairing.md"), "normative_source_document"),
@@ -182,6 +192,34 @@ BYTE_INTEGER = {"type": "integer", "minimum": 0, "maximum": 255}
 CITATION_REF = {"$ref": "#/$defs/citation"}
 GAP_REF = {"anyOf": [STRING, {"type": "null"}]}
 SCALAR_OFFSET = {"anyOf": [NONNEGATIVE_INTEGER, STRING]}
+
+# SPL/2 includes synthetic fixed objects, wire constants and operation-specific
+# inputs and results. Exact output bytes are independently reproduced by clients.
+SPL2_CASE_SCHEMA = object_schema({
+    "id": STRING,
+    "class": {"enum": ["positive", "negative"]},
+    "operation": {"enum": [
+        "field", "parse_link", "pair", "migration", "move", "proof", "check_proof",
+        "identity", "mark", "home_state", "move_retry",
+        "move_identity", "move_eligibility", "approval", "lifecycle", "restore_floor",
+        "relay_access", "pair_body", "migration_echo", "moved_check",
+        "backup_projection", "window_retry", "legacy_enforce", "transport_leaf",
+    ]},
+    "inputs": {"type": "object"},
+    "expected": {"type": "object"},
+})
+SPL2_SCHEMA = {
+    "$schema": SCHEMA_DIALECT_URI,
+    **object_schema({
+        "status": {"const": "draft"},
+        "labels": {"const": spl2.LABEL},
+        "frames": {"const": spl2.FRAME},
+        "statuses": {"const": spl2.STATUS},
+        "kinds": {"const": spl2.KIND},
+        "fixture": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^([0-9a-f]{2})+$"}},
+        "vectors": {"type": "array", "items": SPL2_CASE_SCHEMA, "minItems": 1},
+    }),
+}
 
 # This is the one record-shape declaration used by both direct validation and
 # the emitted consumer schema.
@@ -1935,7 +1973,8 @@ def build_bundle(
     payload_texts = dict(
         zip(
             PAYLOAD_RELS,
-            (definition_text, schema_text, vectors_text, vectors_schema_text),
+            (definition_text, schema_text, vectors_text, vectors_schema_text,
+             render_json(spl2.build(root)), render_json(SPL2_SCHEMA)),
             strict=True,
         )
     )
@@ -2098,6 +2137,8 @@ def validate_committed_bundle(
             )
         if rel_path == DEFINITION_REL and payload is not None:
             validate_schema_value(payload, DEFINITION_SCHEMA, "", rel_path.as_posix(), failures)
+        if rel_path == SPL2_REL and payload is not None:
+            validate_schema_value(payload, SPL2_SCHEMA, "", rel_path.as_posix(), failures)
         if rel_path == VECTORS_REL and payload is not None:
             validate_schema_value(payload, VECTORS_SCHEMA, "", rel_path.as_posix(), failures)
 

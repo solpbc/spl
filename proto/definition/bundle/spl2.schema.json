@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "fixture": {
+      "additionalProperties": {
+        "pattern": "^([0-9a-f]{2})+$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "frames": {
+      "const": {
+        "auth": 1,
+        "commit": 19,
+        "hello": 17,
+        "home": 18,
+        "migrate": 33,
+        "migrated": 34,
+        "move": 49,
+        "move_ident": 51,
+        "moved": 50,
+        "verdict": 2
+      }
+    },
+    "kinds": {
+      "const": {
+        "move": 1,
+        "traffic": 0
+      }
+    },
+    "labels": {
+      "const": {
+        "cb": "EXPORTER-Channel-Binding",
+        "commit": "solstone/spl/commit/v2",
+        "d2h": "solstone/spl/d2h/v2",
+        "device": "solstone/spl/device/v2",
+        "h2d": "solstone/spl/h2d/v2",
+        "home": "solstone/spl/home/v2",
+        "identity": "solstone/spl/pair/ident/v2",
+        "kdev": "solstone/spl/kdev/v2",
+        "kmig": "solstone/spl/kmig/v2",
+        "md2h": "solstone/spl/move/d2h/v2",
+        "mh2d": "solstone/spl/move/h2d/v2",
+        "migrate": "solstone/spl/migrate/v2",
+        "migration_export": "EXPERIMENTAL-solstone-spl-migrate-v2",
+        "move_ident": "solstone/spl/move/ident/v2",
+        "pair_device": "solstone/spl/pair/device/v2",
+        "pair_device_key": "device",
+        "pair_export": "EXPERIMENTAL-solstone-spl-kdf-v2",
+        "pair_home": "solstone/spl/pair/home/v2",
+        "pair_home_key": "home",
+        "pair_salt": "solstone/spl/pair/v2",
+        "rekey": "solstone/spl/rekey/v2",
+        "rm": "solstone/spl/revoked/move/v2",
+        "rt": "solstone/spl/revoked/traffic/v2"
+      }
+    },
+    "status": {
+      "const": "draft"
+    },
+    "statuses": {
+      "const": {
+        "ok": 0,
+        "revoked": 1,
+        "unavailable": 3,
+        "unknown": 2
+      }
+    },
+    "vectors": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "enum": [
+              "positive",
+              "negative"
+            ]
+          },
+          "expected": {
+            "type": "object"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "inputs": {
+            "type": "object"
+          },
+          "operation": {
+            "enum": [
+              "field",
+              "parse_link",
+              "pair",
+              "migration",
+              "move",
+              "proof",
+              "check_proof",
+              "identity",
+              "mark",
+              "home_state",
+              "move_retry",
+              "move_identity",
+              "move_eligibility",
+              "approval",
+              "lifecycle",
+              "restore_floor",
+              "relay_access",
+              "pair_body",
+              "migration_echo",
+              "moved_check",
+              "backup_projection",
+              "window_retry",
+              "legacy_enforce",
+              "transport_leaf"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "class",
+          "operation",
+          "inputs",
+          "expected"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "status",
+    "labels",
+    "frames",
+    "statuses",
+    "kinds",
+    "fixture",
+    "vectors"
+  ],
+  "type": "object"
+}
