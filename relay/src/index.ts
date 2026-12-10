@@ -9,6 +9,8 @@
 //   POST /enroll/home               — mint service token, store CA pubkey
 //   POST /enroll/device             — verify home attestation, mint device token
 //   POST /admin/entitlement         — grant/revoke paid-tier session access
+//   POST /admin/suspension          — suspend/unsuspend an instance (rowless-safe)
+//   GET  /admin/suspension/<id>     — operator inspection: single instance suspension
 //   GET  /admin/instances           — operator inspection: list rendezvous metadata
 //   GET  /admin/instances/<id>      — operator inspection: single instance metadata
 //   POST /internal/deletion/purge         — owner-purge v1 relay submit/retry
@@ -39,6 +41,7 @@ import {
 	purgeExpiredOperations,
 } from "./purge";
 import { handleTokenRefresh } from "./refresh";
+import { handleSetSuspension, handleShowSuspension } from "./suspension";
 
 export { InstanceDO } from "./instance-do";
 
@@ -63,6 +66,12 @@ async function routeRequest(request: Request, env: Env): Promise<Response> {
 	}
 	if (request.method === "POST" && url.pathname === "/admin/entitlement") {
 		return handleSetEntitlement(request, env);
+	}
+	if (request.method === "POST" && url.pathname === "/admin/suspension") {
+		return handleSetSuspension(request, env);
+	}
+	if (request.method === "GET" && url.pathname.startsWith("/admin/suspension/")) {
+		return handleShowSuspension(request, env, url.pathname.slice("/admin/suspension/".length));
 	}
 	if (request.method === "GET" && url.pathname === "/admin/instances") {
 		return handleListInstances(request, env);

@@ -12,7 +12,9 @@ MVP build — Worker + Durable Object implement the full v1 protocol surface:
 - `/session/listen`, `/session/dial`, `/tunnel/<id>` WebSocket routes with JWT verify, WS-tag cardinality, and 16 MiB pending-buffer cap with 1009 close on overflow
 - `/.well-known/jwks.json` transparency mirror
 - `/internal/deletion/purge` and `/internal/deletion/purge/confirm` service-to-service owner-purge v1 controls, separately bearer- and HMAC-authenticated; they retain no portal-owner association. Before a first receipt binds or deletes anything, the relay asks the operator's account portal, over the optional `ORIGINATOR` service binding, whether the portal originated that purge, and refuses with `409` one it did not. A relay without `ORIGINATOR` skips the check.
-- D1 schema (`migrations/`) for instance admission, entitlement and bounded purge receipts — no payload bytes, ever
+- `/admin/suspension` and `/admin/suspension/<id>` bearer-authenticated operator suspension controls that work independently of legacy D1 `instances` rows and immediately close active listeners, tunnels, and pairing windows
+- Optional short-lived external home credential admission (`REACH_ISSUER_JWKS`, dark/off when unset) with per-`kid` algorithm pinning, per-issuance DO counters (enforcement off by default via `SPL_ALLOWANCE_ENFORCED`), and alarm-driven active-storage expiry
+- D1 schema (`migrations/`) for instance admission, entitlement, operator suspension and bounded purge receipts — no payload bytes, ever
 - Blind forwarding: the DO holds `ArrayBuffer`s and forwards them without parsing; no code path reads a relayed frame
 
 **Endpoint implementations live in their own repositories** — see the root README's implementations table. This repository holds the protocol and the relay only.
@@ -123,6 +125,6 @@ Successful enrollment, refresh, session activity, owner purges and forwarded fra
 
 Upgrading an existing relay requires the enrollment drain before migration 0011; follow [the token migration procedure](../proto/tokens.md#stateless-enrollment-transition).
 
-⚠ **Apply migration 0012 before deploying the Worker that reads it.** That Worker names `instances.proof_iat` on every enroll, listen, pair-window and `/token/access` call, so deployed first it refuses all of them until the column exists. The Worker before it never names the column, so migrating first is safe: `CI=true wrangler d1 migrations apply <db> --remote --env production`, then `make deploy`. `make deploy` does not apply migrations. Migration 0013 is the same case: its Worker names `instances.device_renewal_at` on every `/token/access` and `/token/refresh` call.
+⚠ **Apply migration 0012 before deploying the Worker that reads it.** That Worker names `instances.proof_iat` on every enroll, listen, pair-window and `/token/access` call, so deployed first it refuses all of them until the column exists. The Worker before it never names the column, so migrating first is safe: `CI=true wrangler d1 migrations apply <db> --remote --env production`, then `make deploy`. `make deploy` does not apply migrations. Migrations 0013 (`instances.device_renewal_at`) and 0014 (`revoked_instances`) follow the exact same apply-before-deploy order.
 
 See [`../AGENTS.md`](../AGENTS.md) §3 for the full policy.

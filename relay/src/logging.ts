@@ -18,6 +18,7 @@ import type { AttestationFailReason } from "./attestation";
 import type { VerifyFailReason } from "./tokens";
 
 export type LogEvent =
+	| "allowance_exceeded"
 	| "enroll_rejected"
 	| "internal_error"
 	| "owner_purge_expired"
@@ -77,8 +78,10 @@ type AuthorizedReason =
 	| "unknown_instance"
 	| "instance_revoked"
 	| "attestation_replay"
-	// entitlement
+	// entitlement & allowance
 	| "bad_bearer"
+	| "bytes_limit"
+	| "conns_limit"
 	// canonical owner purge
 	| "owner_purge_malformed"
 	| "owner_purge_bad_integrity"

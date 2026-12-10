@@ -84,6 +84,11 @@ routes = [{ pattern = "link.solstone.app", custom_domain = true }]
 # CA possession (proto/tokens.md § proof of possession), new instances included.
 # Only the exact string "true" enables it. A home on a journal that does not sign
 # keeps its current service token until it expires; updating the journal heals it.
+# REACH_ISSUER_JWKS (unset by default) supplies the public JWKS envelope for
+# short-lived external home credentials (`iss = "services.solstone.app"`), with
+# per-`kid` algorithm pinning; leaving it unset keeps the free path dark/off.
+# SPL_ALLOWANCE_ENFORCED (unset by default) enforces per-issuance `allow.conns`
+# and `allow.bytes` caps only when set to the exact string "true".
 vars = { ENVIRONMENT = "production", ISSUER = "link.solstone.app", ENTITLEMENT_REQUIRED = "true", PRESENCE_HOLD_ENABLED = "true", HOME_PROOF_REQUIRED = "true" }
 
 [env.production.triggers]

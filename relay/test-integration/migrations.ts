@@ -118,4 +118,13 @@ export const migrations = [
 		name: "0013_instances_device_renewal",
 		queries: ["ALTER TABLE instances ADD COLUMN device_renewal_at INTEGER"],
 	},
+	{
+		name: "0014_revoked_instances",
+		queries: [
+			`CREATE TABLE IF NOT EXISTS revoked_instances (
+				instance_id TEXT PRIMARY KEY,
+				revoked_at  INTEGER NOT NULL
+			)`,
+		],
+	},
 ];

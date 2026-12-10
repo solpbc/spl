@@ -74,6 +74,17 @@ export interface Env {
 	// once never accepts an unsigned call again. See proto/tokens.md
 	// § proof of possession.
 	HOME_PROOF_REQUIRED?: string;
+
+	// Public JWKS envelope for short-lived external reach credentials issued by
+	// services.solstone.app. Each key entry pins its own algorithm (`alg`).
+	// Unset/empty keeps the accountless free credential path dark/off so
+	// self-hosted and legacy deployments are unaffected.
+	REACH_ISSUER_JWKS?: string;
+
+	// Per-issuance allowance enforcement switch for free-path credentials.
+	// Only the exact string "true" refuses tunnels past `allow.conns` or closes
+	// tunnels past `allow.bytes`; unset/off counts and admits.
+	SPL_ALLOWANCE_ENFORCED?: string;
 }
 
 export interface OwnerPurgeOriginFrame {

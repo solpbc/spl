@@ -288,7 +288,8 @@ describe("pair-window bridge", () => {
 			rk: rkFor("revoked"),
 			token: serviceToken,
 		});
-		await expectCoarseUnauthorized(revoked);
+		expect(revoked.status).toBe(403);
+		expect(revoked.headers.get("x-close-code")).toBe("4401");
 	});
 
 	it("rejects pairing tunnel attach unless the service token matches the window instance", async () => {

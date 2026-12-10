@@ -45,6 +45,8 @@ export default defineConfig({
 			...configDefaults.exclude,
 			"**/*.gate.test.ts",
 			"**/*.presence.test.ts",
+			"**/*.free.test.ts",
+			"**/*.enforced.test.ts",
 			"**/owner-purge.test.ts",
 			"**/owner-purge.contract.test.ts",
 			"**/owner-purge.signal.test.ts",

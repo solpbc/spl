@@ -21,6 +21,7 @@ import { enrollmentIds } from "./enrollment-ids";
 import type { Env } from "./env";
 import { json, readJson } from "./http";
 import { log } from "./logging";
+import { isInstanceRevoked } from "./suspension";
 import { mintDeviceToken, mintInstanceToken, mintServiceToken } from "./tokens";
 
 // 365 days / 60 days per proto/tokens.md §TTLs.
@@ -152,6 +153,15 @@ export async function handleEnrollHome(request: Request, env: Env): Promise<Resp
 	} else if (env.HOME_PROOF_REQUIRED === "true") {
 		log({ event: "enroll_rejected", route: "/enroll/home", reason: "proof_required" });
 		return json({ error: "proof_required" }, 401);
+	}
+
+	if (await isInstanceRevoked(env.DB, body.instance_id)) {
+		log({
+			event: "enroll_rejected",
+			route: "/enroll/home",
+			reason: "instance_revoked",
+		});
+		return json({ error: "instance revoked" }, 403);
 	}
 
 	const minted = await mintServiceToken(env.SIGNING_JWK, {
@@ -331,6 +341,16 @@ export async function handleEnrollDevice(request: Request, env: Env): Promise<Re
 			reason: "missing_fields",
 		});
 		return json({ error: "instance_id and home_attestation required" }, 400);
+	}
+
+	const revoked = await isInstanceRevoked(env.DB, body.instance_id);
+	if (revoked) {
+		log({
+			event: "enroll_rejected",
+			route: "/enroll/device",
+			reason: "instance_revoked",
+		});
+		return json({ error: "instance revoked" }, 403);
 	}
 
 	const instance = await env.DB.prepare(
