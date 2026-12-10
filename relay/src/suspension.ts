@@ -70,14 +70,14 @@ export async function handleSetSuspension(request: Request, env: Env): Promise<R
 	const instanceId = body.instance_id;
 	if (body.suspended) {
 		const now = Math.floor(Date.now() / 1000);
-		await env.DB.batch([
-			env.DB.prepare(
-				"INSERT INTO revoked_instances (instance_id, revoked_at) VALUES (?, ?) ON CONFLICT(instance_id) DO UPDATE SET revoked_at = excluded.revoked_at",
-			).bind(instanceId, now),
-			env.DB.prepare(
-				"UPDATE instances SET revoked_at = ? WHERE instance_id = ? AND revoked_at IS NULL",
-			).bind(now, instanceId),
-		]);
+		// Keep operator suspension strictly in `revoked_instances` so an
+		// independent pre-existing legacy `instances.revoked_at` is never
+		// overwritten on suspend or cleared on unsuspend.
+		await env.DB.prepare(
+			"INSERT INTO revoked_instances (instance_id, revoked_at) VALUES (?, ?) ON CONFLICT(instance_id) DO UPDATE SET revoked_at = excluded.revoked_at",
+		)
+			.bind(instanceId, now)
+			.run();
 
 		try {
 			const namespace = env.INSTANCE as unknown as DurableObjectNamespace<InstanceDO>;
@@ -91,12 +91,12 @@ export async function handleSetSuspension(request: Request, env: Env): Promise<R
 		return json({ ok: true, suspended: true });
 	}
 
-	await env.DB.batch([
-		env.DB.prepare("DELETE FROM revoked_instances WHERE instance_id = ?").bind(instanceId),
-		env.DB.prepare("UPDATE instances SET revoked_at = NULL WHERE instance_id = ?").bind(instanceId),
-	]);
+	await env.DB.prepare("DELETE FROM revoked_instances WHERE instance_id = ?")
+		.bind(instanceId)
+		.run();
+	const stillRevoked = await isInstanceRevoked(env.DB, instanceId);
 
-	return json({ ok: true, suspended: false });
+	return json({ ok: true, suspended: stillRevoked });
 }
 
 export async function handleShowSuspension(
@@ -119,7 +119,7 @@ export async function handleShowSuspension(
 		.bind(id, id)
 		.first<{ suspended_at: number | null; legacy_revoked_at: number | null }>();
 
-	const revokedAt = row?.suspended_at ?? row?.legacy_revoked_at ?? null;
+	const revokedAt = row?.legacy_revoked_at ?? row?.suspended_at ?? null;
 	return json({
 		instance_id: id,
 		suspended: revokedAt !== null,

@@ -11,7 +11,8 @@ import { log } from "./logging";
 const ROUTE = "/admin/entitlement";
 const INSTANCES_ROUTE = "/admin/instances";
 const MAX_ENTITLEMENT_BYTES = 2 * 1024;
-const INSTANCE_COLUMNS = "instance_id, ca_fp, created_at, rotated_at, revoked_at, entitled_until";
+const INSTANCE_COLUMNS =
+	"i.instance_id, i.ca_fp, i.created_at, i.rotated_at, COALESCE(i.revoked_at, r.revoked_at) AS revoked_at, i.entitled_until";
 export const INSTANCE_ID_RE = /^[0-9a-fA-F-]{10,64}$/;
 
 interface EntitlementBody {
@@ -101,7 +102,7 @@ export async function handleListInstances(request: Request, env: Env): Promise<R
 
 	const now = Math.floor(Date.now() / 1000);
 	const { results } = await env.DB.prepare(
-		`SELECT ${INSTANCE_COLUMNS} FROM instances ORDER BY created_at DESC`,
+		`SELECT ${INSTANCE_COLUMNS} FROM instances i LEFT JOIN revoked_instances r ON r.instance_id = i.instance_id ORDER BY i.created_at DESC`,
 	).all<InstanceRow>();
 	const instances = results.map((r) => toInstanceView(r, now));
 
@@ -123,7 +124,7 @@ export async function handleShowInstance(
 	if (!INSTANCE_ID_RE.test(id)) return json({ error: "bad instance_id" }, 400);
 
 	const row = await env.DB.prepare(
-		`SELECT ${INSTANCE_COLUMNS} FROM instances WHERE instance_id = ?`,
+		`SELECT ${INSTANCE_COLUMNS} FROM instances i LEFT JOIN revoked_instances r ON r.instance_id = i.instance_id WHERE i.instance_id = ?`,
 	)
 		.bind(id)
 		.first<InstanceRow>();

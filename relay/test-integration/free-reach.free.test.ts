@@ -722,6 +722,154 @@ describe("AC-R5: independent rowless suspension, live pairing-tunnel close, and 
 			(await postSuspension({ instance_id: newInstanceId(), suspended: true, extra: 1 })).status,
 		).toBe(400);
 	});
+
+	it("preserves a pre-existing independent legacy revocation across suspend/unsuspend and idempotent repeats, while still toggling suspension cleanly for non-revoked legacy rows", async () => {
+		const now = Math.floor(Date.now() / 1000);
+		// Case A: legacy instance with a pre-existing independent instances.revoked_at.
+		const legacyRevoked = await enrollProvenLegacyHome();
+		expect(
+			(await postEntitlement({ instance_id: legacyRevoked.instanceId, entitled_until: now + 3600 }))
+				.status,
+		).toBe(200);
+		const preExistingRevokedAt = now - 7200;
+		const freeCred = await mintFreeCred(legacyRevoked.instanceId, { ca_fp: legacyRevoked.caFp });
+		const dialToken = (await mintAccessCapability(freeCred.jwt)).deviceToken as string;
+
+		await env.DB.prepare("UPDATE instances SET revoked_at = ? WHERE instance_id = ?")
+			.bind(preExistingRevokedAt, legacyRevoked.instanceId)
+			.run();
+
+		// Suspend twice (idempotent repeat) then unsuspend twice (idempotent repeat).
+		for (let i = 0; i < 2; i++) {
+			const res = await postSuspension({ instance_id: legacyRevoked.instanceId, suspended: true });
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({ ok: true, suspended: true });
+			expect(await countTableRows("revoked_instances", legacyRevoked.instanceId)).toBe(1);
+		}
+		for (let i = 0; i < 2; i++) {
+			const res = await postSuspension({ instance_id: legacyRevoked.instanceId, suspended: false });
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({ ok: true, suspended: true });
+			expect(await countTableRows("revoked_instances", legacyRevoked.instanceId)).toBe(0);
+		}
+
+		// Pre-existing instances.revoked_at is preserved verbatim in D1 and admin views.
+		const dbRow = await env.DB.prepare("SELECT revoked_at FROM instances WHERE instance_id = ?")
+			.bind(legacyRevoked.instanceId)
+			.first<{ revoked_at: number | null }>();
+		expect(dbRow?.revoked_at).toBe(preExistingRevokedAt);
+
+		const showSusp = await getSuspension(legacyRevoked.instanceId);
+		expect(showSusp.status).toBe(200);
+		expect(await showSusp.json()).toEqual({
+			instance_id: legacyRevoked.instanceId,
+			suspended: true,
+			revoked_at: preExistingRevokedAt,
+		});
+
+		const showInst = await SELF.fetch(
+			`http://spl.test/admin/instances/${legacyRevoked.instanceId}`,
+			{ headers: { Authorization: `Bearer ${env.GRANT_SECRET}` } },
+		);
+		expect(showInst.status).toBe(200);
+		const instBody = (await showInst.json()) as Record<string, unknown>;
+		expect(Object.keys(instBody).sort()).toEqual(
+			[
+				"instance_id",
+				"ca_fp",
+				"created_at",
+				"rotated_at",
+				"revoked_at",
+				"entitled_until",
+				"entitled",
+			].sort(),
+		);
+		expect(instBody.revoked_at).toBe(preExistingRevokedAt);
+		expect(instBody.entitled).toBe(false);
+
+		// Legacy and free routes remain blocked with 403 after unsuspending operator-only state.
+		expect(
+			(
+				await wsFetch(
+					`http://spl.test/session/listen?instance=${legacyRevoked.instanceId}`,
+					legacyRevoked.serviceToken,
+				)
+			).status,
+		).toBe(403);
+		expect(
+			(
+				await wsFetch(
+					`http://spl.test/session/listen?instance=${legacyRevoked.instanceId}`,
+					freeCred.jwt,
+				)
+			).status,
+		).toBe(403);
+		expect((await mintAccessCapability(freeCred.jwt)).status).toBe(403);
+		expect((await postJson("/token/refresh", { device_token: dialToken })).status).toBe(403);
+		expect(
+			(
+				await wsFetch(
+					`http://spl.test/session/dial?instance=${legacyRevoked.instanceId}`,
+					dialToken,
+				)
+			).status,
+		).toBe(403);
+
+		// Case B: non-revoked entitled legacy row suspends (reflected in /admin/instances without mutating instances.revoked_at) and unsuspends cleanly.
+		const cleanLegacy = await enrollProvenLegacyHome();
+		expect(
+			(await postEntitlement({ instance_id: cleanLegacy.instanceId, entitled_until: now + 3600 }))
+				.status,
+		).toBe(200);
+
+		for (let i = 0; i < 2; i++) {
+			const res = await postSuspension({ instance_id: cleanLegacy.instanceId, suspended: true });
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({ ok: true, suspended: true });
+		}
+		const cleanDbDuring = await env.DB.prepare(
+			"SELECT revoked_at FROM instances WHERE instance_id = ?",
+		)
+			.bind(cleanLegacy.instanceId)
+			.first<{ revoked_at: number | null }>();
+		expect(cleanDbDuring?.revoked_at).toBeNull();
+
+		const cleanViewDuring = (await (
+			await SELF.fetch(`http://spl.test/admin/instances/${cleanLegacy.instanceId}`, {
+				headers: { Authorization: `Bearer ${env.GRANT_SECRET}` },
+			})
+		).json()) as Record<string, unknown>;
+		expect(cleanViewDuring.revoked_at).not.toBeNull();
+		expect(cleanViewDuring.entitled).toBe(false);
+		expect(
+			(
+				await wsFetch(
+					`http://spl.test/session/listen?instance=${cleanLegacy.instanceId}`,
+					cleanLegacy.serviceToken,
+				)
+			).status,
+		).toBe(403);
+
+		for (let i = 0; i < 2; i++) {
+			const res = await postSuspension({ instance_id: cleanLegacy.instanceId, suspended: false });
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({ ok: true, suspended: false });
+		}
+		expect(await countTableRows("revoked_instances", cleanLegacy.instanceId)).toBe(0);
+		const cleanViewAfter = (await (
+			await SELF.fetch(`http://spl.test/admin/instances/${cleanLegacy.instanceId}`, {
+				headers: { Authorization: `Bearer ${env.GRANT_SECRET}` },
+			})
+		).json()) as Record<string, unknown>;
+		expect(cleanViewAfter.revoked_at).toBeNull();
+		expect(cleanViewAfter.entitled).toBe(true);
+
+		const restored = await wsOpen(
+			`http://spl.test/session/listen?instance=${cleanLegacy.instanceId}`,
+			cleanLegacy.serviceToken,
+		);
+		restored.close(1000, "done");
+	});
 });
 
 describe("AC-R6: early renewal overlap, active attribution, surviving tunnels past old exp, and no ping-pong reset", () => {
