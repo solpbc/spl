@@ -193,7 +193,7 @@ async function main(): Promise<void> {
 			"  alg: EdDSA (Ed25519)",
 			"",
 			"⚠  This file is the root of trust for your tunnel.",
-			"   Lose it and every home must enroll again; leak it and every device re-pairs too.",
+			"   Lose it and every home must enroll again; leak it and every device loses the relay too.",
 			"   Back it up offline (paper, hardware token, encrypted USB — never a cloud drive).",
 			"",
 			"Provision the secrets to your spl-relay Worker. Make sure you are using the GLOBAL",
