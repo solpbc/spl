@@ -64,7 +64,7 @@
     "rm": "solstone/spl/revoked/move/v2",
     "rt": "solstone/spl/revoked/traffic/v2"
   },
-  "status": "draft",
+  "status": "active",
   "statuses": {
     "ok": 0,
     "revoked": 1,
@@ -1445,111 +1445,6 @@
     {
       "class": "negative",
       "expected": {
-        "admit": false
-      },
-      "id": "restore.cid-floor",
-      "inputs": {
-        "days": 91,
-        "enforced": true,
-        "legacy_only": true,
-        "match": "cid",
-        "reason": "active"
-      },
-      "operation": "restore_floor"
-    },
-    {
-      "class": "negative",
-      "expected": {
-        "admit": false
-      },
-      "id": "restore.cid-only",
-      "inputs": {
-        "days": 91,
-        "enforced": true,
-        "legacy_only": true,
-        "match": "cid",
-        "reason": "revoked"
-      },
-      "operation": "restore_floor"
-    },
-    {
-      "class": "negative",
-      "expected": {
-        "admit": false
-      },
-      "id": "restore.exact-after-ttl",
-      "inputs": {
-        "days": 91,
-        "enforced": true,
-        "legacy_only": false,
-        "match": "exact",
-        "reason": "revoked"
-      },
-      "operation": "restore_floor"
-    },
-    {
-      "class": "negative",
-      "expected": {
-        "admit": false
-      },
-      "id": "restore.replaced-exact",
-      "inputs": {
-        "days": 91,
-        "enforced": true,
-        "legacy_only": false,
-        "match": "exact",
-        "reason": "replaced"
-      },
-      "operation": "restore_floor"
-    },
-    {
-      "class": "negative",
-      "expected": {
-        "admit": false
-      },
-      "id": "restore.revoked-parent",
-      "inputs": {
-        "days": 91,
-        "enforced": true,
-        "legacy_only": false,
-        "match": "ancestor",
-        "reason": "revoked"
-      },
-      "operation": "restore_floor"
-    },
-    {
-      "class": "positive",
-      "expected": {
-        "admit": true
-      },
-      "id": "restore.unrelated-cid",
-      "inputs": {
-        "days": 91,
-        "enforced": false,
-        "legacy_only": true,
-        "match": "none",
-        "reason": "revoked"
-      },
-      "operation": "restore_floor"
-    },
-    {
-      "class": "positive",
-      "expected": {
-        "admit": true
-      },
-      "id": "restore.valid-successor",
-      "inputs": {
-        "days": 91,
-        "enforced": true,
-        "legacy_only": false,
-        "match": "ancestor",
-        "reason": "replaced"
-      },
-      "operation": "restore_floor"
-    },
-    {
-      "class": "negative",
-      "expected": {
         "action": "revoke",
         "verdict": "0201660b1bc98836088519f68d038ee3fdddd5dc2a207cc908e339510e815c1609fc"
       },
@@ -2056,7 +1951,6 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": true,
         "old_auth": "unknown",
         "pending": "",
         "predecessor": false
@@ -2077,7 +1971,6 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": false,
         "old_auth": "ok",
         "pending": "",
         "predecessor": false
@@ -2097,7 +1990,6 @@
       "expected": {
         "cache": false,
         "legacy": true,
-        "lineage": false,
         "old_auth": "unknown",
         "pending": "b",
         "predecessor": false
@@ -2117,7 +2009,6 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": false,
         "old_auth": "unknown",
         "pending": "",
         "predecessor": true
@@ -2137,7 +2028,6 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": true,
         "old_auth": "ok",
         "pending": "",
         "predecessor": false
@@ -2157,7 +2047,6 @@
       "expected": {
         "cache": true,
         "legacy": false,
-        "lineage": false,
         "old_auth": "unknown",
         "pending": "b",
         "predecessor": true
@@ -2177,9 +2066,8 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": false,
         "old_auth": "unknown",
-        "pending": "a",
+        "pending": "",
         "predecessor": false
       },
       "id": "transition.pair-issued-floor",
@@ -2196,7 +2084,6 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": true,
         "old_auth": "revoked",
         "pending": "",
         "predecessor": false
@@ -2216,7 +2103,6 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": true,
         "old_auth": "revoked",
         "pending": "",
         "predecessor": false
@@ -2236,7 +2122,6 @@
       "expected": {
         "cache": false,
         "legacy": false,
-        "lineage": true,
         "old_auth": "revoked",
         "pending": "",
         "predecessor": false
@@ -2245,6 +2130,7 @@
       "inputs": {
         "events": [
           "issue-a",
+          "commit",
           "revoke"
         ],
         "start": "pair"

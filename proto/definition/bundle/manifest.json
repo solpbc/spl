@@ -1,6 +1,6 @@
 {
   "bundle_schema_identity": "spl.pair-link-definition-bundle.schema.v1",
-  "bundle_semver": "10.1.1",
+  "bundle_semver": "11.0.0",
   "files": [
     {
       "path": "definition.json",
@@ -12,11 +12,11 @@
     },
     {
       "path": "spl2.json",
-      "sha256": "2a8d038b48b11e00c7e82a4dcca96c7c6add6ad0ba3325a476dd04ef20b4a261"
+      "sha256": "e568543f0768934d97ce5bd18e348b8998f22d5a9617ab666849bd3640041cc5"
     },
     {
       "path": "spl2.schema.json",
-      "sha256": "f703a17dc10e7c617ea95199a51bd986af6f32ac43cec451f602e1e53eb60636"
+      "sha256": "b8143251b9950bdddcbc50cb948f91e5de734159102086273de4726ea8b4e2cf"
     },
     {
       "path": "vectors.json",
@@ -33,7 +33,7 @@
       "id": "definition.authored_source",
       "path": "proto/definition/definition.toml",
       "role": "authored_source",
-      "sha256": "6f7229feb7fb2260826f98f9a8499e8562eca6c55e82cc57025e3e6da45bf12d"
+      "sha256": "cb9029a2a054df5ddfec6c8bab3672689038402ebe565f4a5df38c8d71359191"
     },
     {
       "id": "definition.conformance_corpus",
@@ -45,7 +45,7 @@
       "id": "definition.generator",
       "path": "proto/definition/generate.py",
       "role": "generator",
-      "sha256": "9fc0eade94a8f9752de99a2dfdaf0885e5e230986bb1d24d624b135a28596d4d"
+      "sha256": "6273de1405eaf0953021f4c3b18e3bd77075e0ab7d3032ee511a3611eb77fdd2"
     },
     {
       "id": "definition.spl2_fixture",
@@ -57,7 +57,7 @@
       "id": "definition.spl2_reference",
       "path": "proto/definition/spl2.py",
       "role": "generator",
-      "sha256": "d78e2dfcd6b6d0302213c6c69239bf09f5a1ccf5640a7c2876f302397439d82c"
+      "sha256": "2e357ce12de660c1e3bcf67e8b2a0abdbfb7c5358e35bd84be23ebb39a9d16fd"
     },
     {
       "id": "source.identity",
@@ -81,7 +81,7 @@
       "id": "source.spl2",
       "path": "proto/spl2.md",
       "role": "normative_source_document",
-      "sha256": "e70aeb11dc7460c0ca98ed8092b35f7fe616e3addbd32da2ec84f883ba875c24"
+      "sha256": "fc84621c47772d6d896ceba1d3aad0228cea77f2948d8ea81ac3af185db93ab8"
     }
   ],
   "schema_dialect_uri": "https://json-schema.org/draft/2020-12/schema"

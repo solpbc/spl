@@ -6,8 +6,8 @@ identity conventions of an existing sol pbc contract-bundle format while
 keeping HTTP API projection fields out of a wire-protocol definition.
 
 `definition.toml` and `vectors.json` supply the existing definitions and vectors.
-For the SPL/2 draft, `spl2.py` builds `bundle/spl2.json` from synthetic inputs
-and the signed public objects in `spl2-fixture.json`. The draft corpus has
+For SPL/2, `spl2.py` builds `bundle/spl2.json` from synthetic inputs
+and the signed public objects in `spl2-fixture.json`. The SPL/2 corpus has
 its own `spl2.schema.json` and appears in the same digest manifest. The TOML
 comments preserve why a definition value or citation is represented a
 particular way. The bundle contains canonical `definition.json` and
@@ -15,7 +15,7 @@ particular way. The bundle contains canonical `definition.json` and
 `bundle/manifest.json` contains the single format-level identity and SemVer,
 payload digests, and generator-input digests.
 
-The current bundle version is `10.1.1`. The stable identities are:
+The current bundle version is `11.0.0`. The stable identities are:
 
 - generator: `spl.proto.definition.generate.v1`
 - bundle schema: `spl.pair-link-definition-bundle.schema.v1`
@@ -150,7 +150,7 @@ code to establish that connection.
 
 ## Scope
 
-For SPL/2 the draft corpus covers pre-mux frame encodings, the pairing and
+The SPL/2 corpus covers pre-mux frame encodings, the pairing and
 migration transcripts, move, revocation and the local mark check. The stream
 mux and relay token claims retain their existing contracts. It carries no release tag, consumer adoption state, or rollout state. Silence
 here grants no permission to change those areas.

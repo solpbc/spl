@@ -57,7 +57,7 @@
       }
     },
     "status": {
-      "const": "draft"
+      "const": "active"
     },
     "statuses": {
       "const": {
@@ -104,7 +104,6 @@
               "move_eligibility",
               "approval",
               "lifecycle",
-              "restore_floor",
               "relay_access",
               "pair_body",
               "migration_echo",

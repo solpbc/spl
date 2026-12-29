@@ -1,4 +1,4 @@
-"""Reference encoder for draft SPL/2. Only the signed public fixture is fixed.
+"""Reference encoder for SPL/2. Only the signed public fixture is fixed.
 
 Offline vectors supply the TLS exporter outputs. Live peers must obtain them
 from fresh handshakes and use the computed exporter context, never these bytes.
@@ -508,31 +508,20 @@ def build(root: Path):
         case("ipc." + name, "approval", dict(verified_peer=peer, ipc_jid=remote.hex(), local_jid=jid.hex()),
              dict(approved=allow), not allow)
 
-    def transition(name, start, events, pending, predecessor, cache, legacy, old_auth, lineage, negative):
+    def transition(name, start, events, pending, predecessor, cache, legacy, old_auth, negative):
         case("transition." + name, "lifecycle", dict(start=start, events=events.split()),
              dict(pending=pending, predecessor=predecessor, cache=cache, legacy=legacy,
-                  old_auth=old_auth, lineage=lineage), negative)
-    transition("move-supersede", "move", "issue-a issue-b", "b", True, True, False, "unknown", False, True)
-    transition("move-expire", "move", "issue-a expire", "", True, False, False, "unknown", False, True)
-    transition("move-promote", "move", "issue-a promote", "", False, False, False, "ok", True, False)
-    transition("migration-retry", "migration", "issue-a issue-b", "b", False, False, True, "unknown", False, True)
-    transition("migration-enforce", "migration", "issue-a promote", "", False, False, False, "ok", False, False)
-    transition("pair-issued-floor", "pair", "issue-a", "a", False, False, False, "unknown", False, True)
-    for source in ("pair", "migration", "move"):
-        transition("revoke-unproven-" + source, source, "issue-a revoke", "", False, False, False, "revoked", True, True)
-    transition("keyless", "move", "issue-a revoke age91", "", False, False, False, "unknown", True, True)
-    for name, match, reason, legacy, floor, admit in (
-        ("exact-after-ttl", "exact", "revoked", False, True, False),
-        ("replaced-exact", "exact", "replaced", False, True, False),
-        ("revoked-parent", "ancestor", "revoked", False, True, False),
-        ("valid-successor", "ancestor", "replaced", False, True, True),
-        ("cid-only", "cid", "revoked", True, True, False),
-        ("cid-floor", "cid", "active", True, True, False),
-        ("unrelated-cid", "none", "revoked", True, False, True),
-    ):
-        case("restore." + name, "restore_floor", dict(match=match, reason=reason, days=91,
-             legacy_only=legacy, enforced=floor), dict(admit=admit), not admit)
-
+                  old_auth=old_auth), negative)
+    transition("move-supersede", "move", "issue-a issue-b", "b", True, True, False, "unknown", True)
+    transition("move-expire", "move", "issue-a expire", "", True, False, False, "unknown", True)
+    transition("move-promote", "move", "issue-a promote", "", False, False, False, "ok", False)
+    transition("migration-retry", "migration", "issue-a issue-b", "b", False, False, True, "unknown", True)
+    transition("migration-enforce", "migration", "issue-a promote", "", False, False, False, "ok", False)
+    # The home stores nothing for a new pairing until it verifies COMMIT.
+    transition("pair-issued-floor", "pair", "issue-a", "", False, False, False, "unknown", True)
+    for source, stored in (("pair", "issue-a commit"), ("migration", "issue-a"), ("move", "issue-a")):
+        transition("revoke-unproven-" + source, source, stored + " revoke", "", False, False, False, "revoked", True)
+    transition("keyless", "move", "issue-a revoke age91", "", False, False, False, "unknown", True)
     for name, candidate, now, usable in (
         ("valid", bundle, expiry-1, True),
         ("wrong-instance", synthetic_access(origin, bytes(16), expiry), expiry-1, False),
@@ -607,7 +596,7 @@ def build(root: Path):
                       keys=hexmap({k: keys[k] for k in ("d2h", "md2h", "rt", "rm")}), auth=request.hex()),
                  dict(action="revoke", verdict=response.hex()), True)
     return {
-        "status": "draft",
+        "status": "active",
         "labels": LABEL,
         "frames": FRAME,
         "kinds": KIND,

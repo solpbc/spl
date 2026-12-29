@@ -201,7 +201,7 @@ SPL2_CASE_SCHEMA = object_schema({
     "operation": {"enum": [
         "field", "parse_link", "pair", "migration", "move", "proof", "check_proof",
         "identity", "mark", "home_state", "move_retry",
-        "move_identity", "move_eligibility", "approval", "lifecycle", "restore_floor",
+        "move_identity", "move_eligibility", "approval", "lifecycle",
         "relay_access", "pair_body", "migration_echo", "moved_check",
         "backup_projection", "window_retry", "legacy_enforce", "transport_leaf",
     ]},
@@ -211,7 +211,7 @@ SPL2_CASE_SCHEMA = object_schema({
 SPL2_SCHEMA = {
     "$schema": SCHEMA_DIALECT_URI,
     **object_schema({
-        "status": {"const": "draft"},
+        "status": {"const": "active"},
         "labels": {"const": spl2.LABEL},
         "frames": {"const": spl2.FRAME},
         "statuses": {"const": spl2.STATUS},
